@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Candid Countdown Booth</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181c24;
+      --border: #272d3b;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .camera-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1); /* Mirror front camera */
+      display: none;
+    }
+
+    video.active {
+      display: block;
+    }
+
+    .placeholder {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px;
+      font-size: 0.95rem;
+    }
+
+    .live-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .live-badge.active {
+      display: flex;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      background: var(--danger);
+      border-radius: 50%;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .overlay.active {
+      display: flex;
+    }
+
+    .countdown-num {
+      font-size: 5rem;
+      font-weight: 800;
+      line-height: 1;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+    }
+
+    .status-msg {
+      margin-top: 8px;
+      font-size: 1rem;
+      font-weight: 500;
+      color: #e5e7eb;
+    }
+
+    .flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease-out;
+    }
+
+    .flash.active {
+      opacity: 0.95;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .timer-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: #272d3b;
+      color: var(--text);
+    }
+
+    .btn-secondary.selected {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .toggle-row label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .actions button {
+      flex: 1;
+    }
+
+    .gallery-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .photo-item {
+      background: #0f1115;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .photo-item img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-actions {
+      display: flex;
+      gap: 6px;
+      padding: 6px;
+    }
+
+    .photo-actions a,
+    .photo-actions button {
+      flex: 1;
+      text-align: center;
+      text-decoration: none;
+      font-size: 0.78rem;
+      padding: 6px;
+      border-radius: 6px;
+    }
+
+    .photo-actions a {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 16px 0;
+    }
+
+    canvas {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Candid Countdown Booth</h1>
+      <p>Snap fun, transparent countdown photos • 100% Local &amp; Private</p>
+    </header>
+
+    <section class="card">
+      <div class="camera-box">
+        <div id="placeholder" class="placeholder">
+          Tap <strong>Start Camera</strong> to turn on your camera and begin the live preview.
+        </div>
+        <video id="video" autoplay playsinline muted></video>
+        <div id="liveBadge" class="live-badge">
+          <span class="dot"></span> LIVE CAMERA
+        </div>
+        <div id="overlay" class="overlay">
+          <div id="countdownNum" class="countdown-num">3</div>
+          <div id="statusMsg" class="status-msg"></div>
+        </div>
+        <div id="flash" class="flash"></div>
+      </div>
+
+      <div class="controls-row">
+        <span style="font-size: 0.9rem; color: var(--muted);">Timer</span>
+        <div class="timer-group">
+          <button type="button" class="btn-secondary timer-btn selected" data-sec="3">3s</button>
+          <button type="button" class="btn-secondary timer-btn" data-sec="5">5s</button>
+          <button type="button" class="btn-secondary timer-btn" data-sec="7">7s</button>
+          <button type="button" class="btn-secondary timer-btn" data-sec="10">10s</button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <label>
+          <input type="checkbox" id="calibrationToggle" checked />
+          Playful Calibration Mode
+        </label>
+        <span>Funny prompts during countdown</span>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="cameraBtn" class="btn-secondary">Start Camera</button>
+        <button type="button" id="snapBtn" class="btn-primary" disabled>Start Countdown</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="gallery-header">
+        <h3>Captured Moments (<span id="count">0</span>)</h3>
+        <button type="button" id="clearBtn" class="btn-secondary" style="padding: 6px 12px; font-size: 0.82rem;">Clear All</button>
+      </div>
+      <div id="gallery" class="gallery-grid">
+        <p id="emptyMsg" class="empty-msg" style="grid-column: 1 / -1;">
+          No snapshots yet. Start your camera and hit the countdown!
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const placeholder = document.getElementById('placeholder');
+    const liveBadge = document.getElementById('liveBadge');
+    const overlay = document.getElementById('overlay');
+    const countdownNum = document.getElementById('countdownNum');
+    const statusMsg = document.getElementById('statusMsg');
+    const flash = document.getElementById('flash');
+    const cameraBtn = document.getElementById('cameraBtn');
+    const snapBtn = document.getElementById('snapBtn');
+    const calibrationToggle = document.getElementById('calibrationToggle');
+    const gallery = document.getElementById('gallery');
+    const countEl = document.getElementById('count');
+    const clearBtn = document.getElementById('clearBtn');
+    const timerBtns = document.querySelectorAll('.timer-btn');
+
+    let stream = null;
+    let selectedSeconds = 3;
+    let timerId = null;
+    let photoCount = 0;
+
+    const prompts = [
+      'Calibrating smile sensors...',
+      'Checking lighting vibes...',
+      'Scanning for main character energy...',
+      'Hold that pose—almost ready...',
+      'Aligning lens clarity...',
+      'Detecting maximum drip...'
+    ];
+
+    timerBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        timerBtns.forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedSeconds = Number(btn.dataset.sec);
+      });
+    });
+
+    cameraBtn.addEventListener('click', async () => {
+      if (stream) {
+        stopCamera();
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user' },
+          audio: false
+        });
+        video.srcObject = stream;
+        video.classList.add('active');
+        placeholder.style.display = 'none';
+        liveBadge.classList.add('active');
+        cameraBtn.textContent = 'Stop Camera';
+        snapBtn.disabled = false;
+      } catch (err) {
+        alert('Camera access denied or unavailable. Make sure you are on HTTPS and allow camera permission.');
+      }
+    });
+
+    function stopCamera() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      video.classList.remove('active');
+      placeholder.style.display = 'block';
+      liveBadge.classList.remove('active');
+      overlay.classList.remove('active');
+      cameraBtn.textContent = 'Start Camera';
+      snapBtn.disabled = true;
+    }
+
+    snapBtn.addEventListener('click', () => {
+      if (!stream || timerId) return;
+
+      let remaining = selectedSeconds;
+      snapBtn.disabled = true;
+      overlay.classList.add('active');
+      updateOverlay(remaining);
+
+      timerId = setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0) {
+          updateOverlay(remaining);
+        } else {
+          clearInterval(timerId);
+          timerId = null;
+          overlay.classList.remove('active');
+          takeSnapshot();
+          snapBtn.disabled = false;
+        }
+      }, 1000);
+    });
+
+    function updateOverlay(sec) {
+      countdownNum.textContent = sec;
+      if (calibrationToggle.checked) {
+        statusMsg.textContent = prompts[Math.floor(Math.random() * prompts.length)];
+      } else {
+        statusMsg.textContent = 'Get ready!';
+      }
+    }
+
+    function takeSnapshot() {
+      const w = video.videoWidth || 640;
+      const h = video.videoHeight || 480;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      // Mirror snapshot to match live preview
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, w, h);
+
+      const dataUrl = canvas.toDataURL('image/png');
+
+      flash.classList.add('active');
+      setTimeout(() => flash.classList.remove('active'), 160);
+
+      addPhotoToGallery(dataUrl);
+    }
+
+    function addPhotoToGallery(dataUrl) {
+      const existingEmpty = document.getElementById('emptyMsg');
+      if (existingEmpty) existingEmpty.remove();
+
+      photoCount += 1;
+      countEl.textContent = photoCount;
+
+      const item = document.createElement('div');
+      item.className = 'photo-item';
+
+      const img = document.createElement('img');
+      img.src = dataUrl;
+      img.alt = 'Captured moment';
+
+      const actions = document.createElement('div');
+      actions.className = 'photo-actions';
+
+      const download = document.createElement('a');
+      download.href = dataUrl;
+      download.download = `candid-moment-${Date.now()}.png`;
+      download.textContent = 'Save';
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn-danger';
+      del.textContent = 'Delete';
+      del.addEventListener('click', () => {
+        item.remove();
+        photoCount -= 1;
+        countEl.textContent = photoCount;
+        if (photoCount === 0) showEmpty();
+      });
+
+      actions.append(download, del);
+      item.append(img, actions);
+      gallery.prepend(item);
+    }
+
+    function showEmpty() {
+      const p = document.createElement('p');
+      p.id = 'emptyMsg';
+      p.className = 'empty-msg';
+      p.style.gridColumn = '1 / -1';
+      p.textContent = 'No snapshots yet. Start your camera and hit the countdown!';
+      gallery.appendChild(p);
+    }
+
+    clearBtn.addEventListener('click', () => {
+      gallery.innerHTML = '';
+      photoCount = 0;
+      countEl.textContent = '0';
+      showEmpty();
+    });
+  </script>
+</body>
+</html>
